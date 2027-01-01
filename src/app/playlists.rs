@@ -1,4 +1,7 @@
+use std::path::PathBuf;
+
 use super::{App, View};
+use crate::data::m3u;
 use crate::data::store::LIKED_SONGS;
 
 impl App {
@@ -285,6 +288,67 @@ impl App {
             self.info(format!(
                 "Renamed \u{201c}{name}\u{201d} to \u{201c}{new_name}\u{201d}"
             ));
+        }
+    }
+
+    pub(super) fn export_m3u(&mut self, name: &str) {
+        let Some(key) = self.store.resolve_exact(name) else {
+            return self.error(format!("no playlist named '{name}'"));
+        };
+        let dir = match self.local.directory(&self.audio) {
+            Ok(dir) => dir,
+            Err(e) => return self.error(e),
+        };
+        let path = dir.join(m3u::file_name(&key));
+        let tracks = self
+            .store
+            .playlists
+            .get(&key)
+            .map_or(&[][..], Vec::as_slice);
+        match m3u::export(&path, tracks) {
+            Ok((n, 0)) => self.info(format!("Exported {n} tracks to {}", path.display())),
+            Ok((n, missing)) => self.info(format!(
+                "Exported {n} tracks to {} ({missing} missing files skipped)",
+                path.display()
+            )),
+            Err(e) => self.error(format!("Could not export: {e}")),
+        }
+    }
+
+    pub(super) fn import_m3u(&mut self, source: &str) {
+        let path = match source.strip_prefix("~/") {
+            Some(rest) => dirs::home_dir().unwrap_or_default().join(rest),
+            None => PathBuf::from(source.strip_prefix("file://").unwrap_or(source)),
+        };
+        let imported = match m3u::import(&path) {
+            Ok(imported) => imported,
+            Err(e) => return self.error(e),
+        };
+        let skipped = imported.skipped;
+        let n = imported.tracks.len();
+        if n == 0 {
+            return self.error(format!("Nothing playable in that file ({skipped} skipped)"));
+        }
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        let key = self
+            .store
+            .resolve_exact(&stem)
+            .unwrap_or_else(|| stem.into_owned());
+        if self.is_read_only(&key) || self.refuse_overwrite(&key) {
+            return;
+        }
+        self.store.playlists.insert(key.clone(), imported.tracks);
+        if self.persist() {
+            let note = if skipped == 0 {
+                String::new()
+            } else {
+                format!(" ({skipped} skipped)")
+            };
+            self.info(format!(
+                "Imported {n} tracks into \u{201c}{key}\u{201d}{note}"
+            ));
+            let sel = self.selected();
+            self.set_selected(sel);
         }
     }
 }

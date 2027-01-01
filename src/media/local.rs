@@ -39,6 +39,14 @@ pub fn path_for(id: &str) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
+pub fn id_for(path: &Path) -> Option<String> {
+    let wanted = path.canonicalize().ok()?;
+    let map = index().read().ok()?;
+    map.iter()
+        .find(|(_, known)| known.canonicalize().is_ok_and(|k| k == wanted))
+        .map(|(id, _)| id.clone())
+}
+
 /// Rebuild the local playlist in `store` from the music folder. Returns how
 /// many songs it holds; the playlist is only added once there is one. An error
 /// is something worth showing the user.

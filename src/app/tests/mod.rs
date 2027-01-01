@@ -259,3 +259,27 @@ fn playlist_drill_in() {
     
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn themes_cycle_and_survive_a_broken_file() {
+    let (tx, _rx) = mpsc::channel();
+    let mut app = App::new(tx);
+    let dir = std::env::temp_dir().join(format!("drift-themes-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.ron"), "(layout: List, border: thick)").unwrap();
+    std::fs::write(dir.join("b.ron"), "(nope: 1)").unwrap();
+    app.themes_dir = Some(dir.clone());
+    app.init_theme("a");
+    assert_eq!((app.theme_name.as_str(), app.layout), ("a", crate::app::CUSTOM_LAYOUT));
+    app.cycle_theme(1);
+    assert_eq!(app.theme_name, "b");
+    assert!(app.status.as_ref().unwrap().text.starts_with("b.ron:"));
+    app.cycle_theme(1);
+    assert_eq!(app.theme_name, "default");
+    assert!(app.theme.layout.is_none() && app.layout != crate::app::CUSTOM_LAYOUT);
+    app.run_command("theme prev");
+    assert_eq!(app.theme_name, "b");
+    app.run_command("theme a");
+    assert_eq!(app.ui.border, crate::config::Border::Thick);
+    std::fs::remove_dir_all(dir).unwrap();
+}

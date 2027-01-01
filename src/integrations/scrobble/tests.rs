@@ -38,6 +38,7 @@ fn listen(tracker: &mut Tracker, from: f64, seconds: f64) -> usize {
 #[test]
 fn scrobble_uses_primary_artist_and_trims() {
     let mut t = track("Daft Punk & Pharrell", "  Get Lucky ");
+    t.artists = vec!["Daft Punk".into(), "Pharrell".into()];
     t.album = Some("  ".into());
     let s = Scrobble::from_track(&t, 5).unwrap();
     assert_eq!(

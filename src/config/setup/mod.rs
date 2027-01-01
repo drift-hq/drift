@@ -11,7 +11,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, Padding, Paragraph};
 use ratatui::{DefaultTerminal, Frame};
 
-use crate::config::{Artist, Audio, Config, Discord, Lastfm, Listenbrainz, Playback, Ui};
+use crate::config::{
+    Artist, Audio, Border, Config, Discord, Lastfm, Listenbrainz, Playback, ThemeChoice, Ui,
+};
 use crate::integrations::lastfm::{self, LoginTicket};
 use crate::data::store::{write_atomic, Store};
 use crate::sys;
@@ -56,6 +58,21 @@ const BROWSERS: [(&str, &str); 6] = [
     ("Chromium", "chromium"),
     ("Brave", "brave"),
     ("Edge", "edge"),
+];
+
+const LAYOUTS: [(&str, &str); 4] = [
+    ("Classic", "tabs, list and player bar - good in small windows"),
+    ("Panels", "player, list, lyrics, cover and visualizer"),
+    ("Dock", "long list with a wide now-playing band"),
+    ("Turntable", "spinning record and list on the right"),
+];
+
+const BORDERS: [(&str, &str, Border); 5] = [
+    ("Plain", "clean single lines", Border::Plain),
+    ("Rounded", "soft corners", Border::Rounded),
+    ("Double", "double-line panels", Border::Double),
+    ("Thick", "bold panel borders", Border::Thick),
+    ("None", "titles only, no border lines", Border::None),
 ];
 
 const SECTIONS: [&str; 8] = [
@@ -131,6 +148,7 @@ fn event_loop(terminal: &mut DefaultTerminal, wizard: &mut Wizard) -> Result<Out
 
 fn save(answers: &Answers) -> Result<PathBuf> {
     let path = config_path().ok_or_else(|| anyhow!("Cannot demertine config directory"))?;
+    install_theme()?;
     if path.exists() {
         let _ = fs::copy(&path, path.with_extension("toml.bak"));
     }
@@ -138,11 +156,23 @@ fn save(answers: &Answers) -> Result<PathBuf> {
     Ok(path)
 }
 
+fn install_theme() -> Result<()> {
+    let Some(path) = Config::theme_path() else {
+        return Ok(());
+    };
+    if !path.exists() {
+        write_atomic(&path, crate::config::theme::EXAMPLE)?;
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Step {
     Welcome,
     Requirements,
     Accent,
+    Layout,
+    Border,
     Volume,
     Session,
     AudioMode,
@@ -164,7 +194,7 @@ impl Step {
         match self {
             Step::Welcome => 0,
             Step::Requirements => 1,
-            Step::Accent => 2,
+            Step::Accent | Step::Layout | Step::Border => 2,
             Step::Volume | Step::Session => 3,
             Step::AudioMode | Step::DownloadDir | Step::Cookies => 4,
             Step::Scrobbler
@@ -192,15 +222,15 @@ impl Step {
 }
 
 struct Choice {
-    label: &'static str,
-    hint: &'static str,
+    label: String,
+    hint: String,
     color: Option<Color>,
 }
 
-fn choice(label: &'static str, hint: &'static str) -> Choice {
+fn choice(label: impl Into<String>, hint: impl Into<String>) -> Choice {
     Choice {
-        label,
-        hint,
+        label: label.into(),
+        hint: hint.into(),
         color: None,
     }
 }
@@ -214,10 +244,18 @@ fn choices(step: Step) -> Vec<Choice> {
         Step::Accent => ACCENTS
             .iter()
             .map(|&(label, color)| Choice {
-                label,
-                hint: "",
+                label: label.to_string(),
+                hint: String::new(),
                 color: Some(color),
             })
+            .collect(),
+        Step::Layout => LAYOUTS
+            .iter()
+            .map(|&(label, hint)| choice(label, hint))
+            .collect(),
+        Step::Border => BORDERS
+            .iter()
+            .map(|&(label, hint, _)| choice(label, hint))
             .collect(),
         Step::Session => vec![
             choice("Yes", "bring back your queue and position"),
@@ -230,14 +268,15 @@ fn choices(step: Step) -> Vec<Choice> {
         Step::Cookies => BROWSERS
             .iter()
             .enumerate()
-            .map(|(i, &(label, _))| Choice {
-                label,
-                hint: if i == 0 {
-                    "only if YouTube blocks playback"
-                } else {
-                    ""
-                },
-                color: None,
+            .map(|(i, &(label, _))| {
+                choice(
+                    label,
+                    if i == 0 {
+                        "only if YouTube blocks playback"
+                    } else {
+                        ""
+                    },
+                )
             })
             .collect(),
         Step::Scrobbler => vec![
@@ -268,6 +307,16 @@ fn copy(step: Step) -> (&'static str, String) {
         Step::Accent => (
             "Pick an accent color",
             "Used for borders, the cursor and highlights. Move the cursor to preview it right here."
+                .into(),
+        ),
+        Step::Layout => (
+            "Pick a screen layout",
+            "Switch any time with Ctrl+L or :layout. Pick whichever fits your window and how you listen."
+                .into(),
+        ),
+        Step::Border => (
+            "Panel borders",
+            "Used by the panel, dock and turntable layouts. Layout 1 always uses plain borders."
                 .into(),
         ),
         Step::Volume => (
@@ -355,6 +404,8 @@ fn install_hint(tool: &str) -> &'static str {
 
 struct Answers {
     accent: usize,
+    layout: u8,
+    border: usize,
     volume: u8,
     restore: bool,
     download: bool,
@@ -374,6 +425,8 @@ impl Default for Answers {
     fn default() -> Self {
         Answers {
             accent: 0,
+            layout: 1,
+            border: 0,
             volume: DEFAULT_VOLUME,
             restore: true,
             download: false,
@@ -421,8 +474,11 @@ impl Answers {
         };
         let ui = Ui {
             accent: ACCENTS[self.accent].1,
+            layout: self.layout,
+            border: BORDERS[self.border.min(BORDERS.len() - 1)].2,
             ..Ui::default()
         };
+        let theme = ThemeChoice::default();
         let discord = Discord {
             client_id: if self.discord {
                 self.client_id.trim().to_string()
@@ -447,7 +503,7 @@ impl Answers {
             cookies_from_browser: BROWSERS[self.cookies].1.to_string(),
             ..Audio::default()
         };
-        Config::render(
+        Config::render_theme(
             &playback,
             &Artist::default(),
             &ui,
@@ -455,6 +511,7 @@ impl Answers {
             &lastfm,
             &listenbrainz,
             &audio,
+            &theme,
         )
     }
 }

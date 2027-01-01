@@ -1,0 +1,73 @@
+// Example theme, based on the default screen layout.
+// Save as theme.ron next to config.toml, or copy it to themes/<name>.ron and
+// put that name under [theme] main in config.toml. Changes apply when you save.
+// Uncomment or edit what you want: omitted parts keep the built-in look.
+(
+    // A color name or "#RRGGBB". Uncomment this block to start from this palette.
+    // colors: (
+    //     accent: "#c4a7e7",
+    //     text: "#e0def4",
+    //     subtext: "#908caa",
+    //     muted: "#6e6a86",
+    //     warning: "#f6c177",
+    //     error: "#eb6f92",
+    //     success: "#9ccfd8",
+    //     background: "#191724",
+    //     on_accent: "#191724",
+    //     highlight: "#26233a",
+    //     selection: "#403d52",
+    // ),
+    // plain, rounded, double, thick or none
+    // border: plain,
+
+    // Swap any one-cell character for another, everywhere on screen:
+    // borders, the cursor bar, the liked heart, progress lines.
+    // glyphs: {"▎": "❯", "♥": "★", "│": "┊"},
+
+    // Track list columns, in any order. Fields: Marker, Number, Title, Artist,
+    // Album, Duration, Liked. Width is Length(cells) or Fill(weight).
+    // columns: [
+    //     (field: Title, width: Fill(3), label: "Song"),
+    //     (field: Artist, width: Fill(2), color: "accent"),
+    //     (field: Duration, width: Length(7), color: "muted"),
+    // ],
+    // tabs: ["Search", "Up next", "Lists", "History", "Top"],
+
+    // Visualizer bar size, spacing and colors (bottom to top).
+    // visualizer: (width: 1, gap: 0, colors: ["success", "warning", "error"]),
+
+    // Rows and Columns nest as deep as you like. Each child is sized with
+    // Length(cells), Percent(of the split), Min(cells) or Fill(weight).
+    //
+    // Panes: List (exactly one), Tabs, Player (the compact panel player bar),
+    // NowPlaying (the player box from the default layout), Cover, Record,
+    // Lyrics, Visualizer, Queue, Controls, Status, Progress(), Text(...),
+    // Empty, and Frame(title: "...", child: ...) to put a border around any of
+    // them.
+    //
+    // Style(colors: (...), border: thick, child: ...) restyles one section.
+    // Margin(x: 2, y: 1, child: ...) adds space around it.
+    // Pattern(glyph: "░", fg: "muted") fills a pane with texture.
+    //
+    // PerTab(queue: ..., playlists: ..., other: ...) shows a different section
+    // on each tab (results, queue, playlists, recent, top). Every tab still
+    // needs exactly one List.
+    //
+    // Frame also takes footer: "...", align: Center and line: "accent".
+    // A text segment can set default: "..." for when its placeholders are empty.
+    //
+    // Text placeholders: {title} {artist} {album} {elapsed} {duration}
+    // {state} {volume} {shuffle} {repeat} {sleep} {queue_pos} {queue_len}
+    // {liked} {remaining} {percent}. A segment whose placeholders are all empty is hidden.
+    //
+    // fg and bg take a color, or a name from `colors` above.
+    //
+    // The default layout: tabs on top, the list in the middle, and the now
+    // playing box at the bottom. Uncomment it, then change the sizes or panes
+    // to make your own.
+    // layout: Rows([
+    //     Length(1, Tabs),
+    //     Fill(1, List),
+    //     Length(4, NowPlaying),
+    // ]),
+)

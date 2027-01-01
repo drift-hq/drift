@@ -52,7 +52,11 @@ pub(super) const HELP_PLAY: HelpEntries = &[
     ),
     (
         "Ctrl+L  or  :layout",
-        "cycle layouts 1 (list), 2 (panels) and 3 (dock); :layout 3 picks one",
+        "cycle layouts 1 (list), 2 (panels), 3 (dock), 4 (turntable)",
+    ),
+    (
+        "gt  gT  or  :theme [name]",
+        "next / previous theme from the themes folder",
     ),
     (
         "ga  or  :artist",
@@ -160,7 +164,8 @@ pub(super) const HELP_CMDS: HelpEntries = &[
         ":like  :unlike",
         "add / remove the selected song in Liked Songs",
     ),
-    (":import URL", "load a YouTube / YT Music playlist"),
+    (":import URL|file", "load a YT playlist or .m3u file"),
+    (":export n", "save playlist n as .m3u8"),
     (":artist", "same as ga"),
     (":similar", "same as gs (also :radio)"),
     (":album [q]", "same as gb, or search albums"),

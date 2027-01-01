@@ -32,6 +32,8 @@ impl Wizard {
     pub(super) fn cursor_for(&self, step: Step) -> usize {
         match step {
             Step::Accent => self.answers.accent,
+            Step::Layout => usize::from(self.answers.layout.saturating_sub(1)),
+            Step::Border => self.answers.border,
             Step::Session => usize::from(!self.answers.restore),
             Step::AudioMode => usize::from(self.answers.download),
             Step::Cookies => self.answers.cookies,
@@ -227,6 +229,14 @@ impl Wizard {
             Step::Requirements => self.go(Step::Accent),
             Step::Accent => {
                 self.answers.accent = self.cursor;
+                self.go(Step::Layout);
+            }
+            Step::Layout => {
+                self.answers.layout = (self.cursor + 1) as u8;
+                self.go(Step::Border);
+            }
+            Step::Border => {
+                self.answers.border = self.cursor;
                 self.go(Step::Volume);
             }
             Step::Volume => {

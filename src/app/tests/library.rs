@@ -3,6 +3,7 @@ use super::*;
 pub(super) fn check_artist_popup(app: &mut App) {
     let mut t = track("zzzzzzzzzzz", "Duet");
     t.artist = "A & B".into();
+    t.artists = vec!["A".into(), "B".into()];
     app.results = vec![t];
     app.states[View::Results.idx()].select(Some(0));
     app.view = View::Results;

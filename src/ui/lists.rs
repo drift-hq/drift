@@ -1,5 +1,6 @@
 /* The track, history and playlist tables. */
 
+use crate::config::theme::{segment_color, Column, Field, Width};
 use super::*;
 
 pub(super) fn playing_marker(app: &App) -> Option<(String, &'static str)> {
@@ -92,6 +93,7 @@ pub(super) fn track_rows<'a>(
     show_album: bool,
     liked: &HashSet<&str>,
     panel: bool,
+    columns: &[Column],
 ) -> Vec<Row<'a>> {
     tracks
         .into_iter()
@@ -103,6 +105,24 @@ pub(super) fn track_rows<'a>(
             } else {
                 ""
             };
+            if !columns.is_empty() {
+                let cells = columns.iter().map(|column| {
+                    let text = match column.field {
+                        Field::Marker => marker.to_string(),
+                        Field::Number => (i + 1).to_string(),
+                        Field::Title => t.title.clone(),
+                        Field::Artist => t.artist.clone(),
+                        Field::Album => t.album.clone().unwrap_or_default(),
+                        Field::Duration => duration_text(t),
+                        Field::Liked if liked.contains(t.id.as_str()) => HEART.to_string(),
+                        Field::Liked => String::new(),
+                    };
+                    let color = column.color.as_deref().and_then(segment_color);
+                    let style = color.map_or_else(Style::new, |color| Style::new().fg(color));
+                    Cell::from(text).style(style)
+                });
+                return playing_row(Row::new(cells), is_playing);
+            }
             if panel {
                 let mut cells = vec![
                     Cell::from(t.artist.as_str()),
@@ -143,7 +163,21 @@ pub(super) fn track_table<'a>(
     block: Block<'a>,
     accent: Color,
     panel: bool,
+    columns: &[Column],
 ) -> Table<'a> {
+    if !columns.is_empty() {
+        let widths = columns.iter().map(|column| match column.width {
+            Width::Length(n) => Constraint::Length(n),
+            Width::Fill(n) => Constraint::Fill(n),
+        });
+        let labels = columns.iter().map(|column| column.label.clone());
+        return Table::new(rows, widths)
+            .header(Row::new(labels).style(panel_header_style()))
+            .block(block)
+            .column_spacing(1)
+            .row_highlight_style(selected_style(accent))
+            .highlight_symbol(CURSOR);
+    }
     if panel {
         let mut header = vec!["Artist", "Title"];
         let mut widths = vec![Constraint::Fill(2), Constraint::Fill(3)];
@@ -209,8 +243,7 @@ pub(super) fn draw_tracks(f: &mut Frame, app: &mut App, area: Rect, view: View) 
         _ => (&app.results, format!(" {} ", app.results_title)),
     };
     let rows = app.visible_rows();
-    let mut block = Block::bordered()
-        .border_type(list_border(app))
+    let mut block = list_block(app)
         .title(format!(
             "{title}({}) ",
             count_label(rows.len(), tracks.len())
@@ -218,28 +251,6 @@ pub(super) fn draw_tracks(f: &mut Frame, app: &mut App, area: Rect, view: View) 
         .border_style(Style::new().fg(app.accent));
     if let Some(line) = filter_line(app) {
         block = block.title_bottom(line);
-    } else if !tracks.is_empty() {
-        let keys: &[(&str, &str)] = if view == View::Queue {
-            &[
-                ("⏎", "play"),
-                ("x", "remove"),
-                ("J/K", "move"),
-                ("/", "filter"),
-                ("G", "menu"),
-                ("?", "help"),
-            ]
-        } else {
-            &[
-                ("⏎", "play"),
-                ("a", "queue"),
-                ("G", "menu"),
-                ("/", "search"),
-                ("?", "help"),
-            ]
-        };
-        if let Some(h) = hints(keys, area.width) {
-            block = block.title_bottom(h);
-        }
     }
 
     if tracks.is_empty() {
@@ -263,8 +274,8 @@ pub(super) fn draw_tracks(f: &mut Frame, app: &mut App, area: Rect, view: View) 
     }
     let liked = app.store.liked_ids();
     let shown = rows.iter().map(|&row| &tracks[row]);
-    let table_rows = track_rows(shown, playing, show_album, &liked, panel);
-    let table = track_table(table_rows, show_album, block, app.accent, panel);
+    let table_rows = track_rows(shown, playing, show_album, &liked, panel, &app.theme.columns);
+    let table = track_table(table_rows, show_album, block, app.accent, panel, &app.theme.columns);
     render_rows(f, table, area, &mut app.states[view.idx()], &rows);
 }
 
@@ -273,13 +284,9 @@ pub(super) fn clipped(text: &str, width: usize) -> String {
 }
 
 pub(super) fn draw_queue_sidebar(f: &mut Frame, app: &App, area: Rect) {
-    let mut block = Block::bordered()
-        .border_type(list_border(app))
+    let block = list_block(app)
         .title(format!(" Queue ({}) ", app.queue.len()))
         .border_style(Style::new().fg(app.accent));
-    if let Some(h) = hints(&[("gq", "full queue")], area.width) {
-        block = block.title_bottom(h);
-    }
 
     let inner = block.inner(area);
     f.render_widget(block, area);
@@ -352,18 +359,9 @@ pub(super) fn draw_history(f: &mut Frame, app: &mut App, area: Rect, most_played
     } else {
         " Recently Played "
     };
-    let mut block = Block::bordered()
-        .border_type(list_border(app))
+    let block = list_block(app)
         .title(format!("{title}({}) ", entries.len()))
         .border_style(Style::new().fg(app.accent));
-    if !entries.is_empty() {
-        if let Some(h) = hints(
-            &[("⏎", "play"), ("a", "queue"), ("G", "menu"), ("?", "help")],
-            area.width,
-        ) {
-            block = block.title_bottom(h);
-        }
-    }
     if entries.is_empty() {
         return empty_hint(
             f,
@@ -469,8 +467,7 @@ pub(super) fn draw_open_playlist(f: &mut Frame, app: &mut App, area: Rect, name:
         return;
     };
     let rows = app.visible_rows();
-    let mut block = Block::bordered()
-        .border_type(list_border(app))
+    let mut block = list_block(app)
         .title(format!(
             " {name} ({}) ",
             count_label(rows.len(), tracks.len())
@@ -478,18 +475,6 @@ pub(super) fn draw_open_playlist(f: &mut Frame, app: &mut App, area: Rect, name:
         .border_style(Style::new().fg(app.accent));
     if let Some(line) = filter_line(app) {
         block = block.title_bottom(line);
-    } else if !tracks.is_empty() {
-        let keys = [
-            ("⏎", "play"),
-            ("a", "queue"),
-            ("x", "remove"),
-            ("/", "filter"),
-            ("G", "menu"),
-            ("←", "back"),
-        ];
-        if let Some(h) = hints(&keys, area.width) {
-            block = block.title_bottom(h);
-        }
     }
     if tracks.is_empty() {
         return empty_hint(
@@ -510,8 +495,8 @@ pub(super) fn draw_open_playlist(f: &mut Frame, app: &mut App, area: Rect, name:
     let show_album = area.width >= if panel { 60 } else { 76 };
     let liked = app.store.liked_ids();
     let shown = rows.iter().map(|&row| &tracks[row]);
-    let table_rows = track_rows(shown, playing, show_album, &liked, panel);
-    let table = track_table(table_rows, show_album, block, app.accent, panel);
+    let table_rows = track_rows(shown, playing, show_album, &liked, panel, &app.theme.columns);
+    let table = track_table(table_rows, show_album, block, app.accent, panel, &app.theme.columns);
     render_rows(f, table, area, &mut app.pl_state, &rows);
 }
 
@@ -525,8 +510,7 @@ pub(super) fn draw_playlists(f: &mut Frame, app: &mut App, area: Rect) {
         Layout::horizontal([Constraint::Percentage(35), Constraint::Percentage(65)]).areas(area);
 
     let rows = app.visible_rows();
-    let mut block = Block::bordered()
-        .border_type(list_border(app))
+    let mut block = list_block(app)
         .title(format!(
             " Playlists ({}) ",
             count_label(rows.len(), app.store.playlists.len())
@@ -534,11 +518,6 @@ pub(super) fn draw_playlists(f: &mut Frame, app: &mut App, area: Rect) {
         .border_style(Style::new().fg(app.accent));
     if let Some(line) = filter_line(app) {
         block = block.title_bottom(line);
-    } else if !app.store.playlists.is_empty() {
-        let keys = [("⏎", "load"), ("→", "open"), ("/", "filter"), ("G", "menu")];
-        if let Some(h) = hints(&keys, left.width) {
-            block = block.title_bottom(h);
-        }
     }
 
     if rows.is_empty() {
@@ -553,8 +532,7 @@ pub(super) fn draw_playlists(f: &mut Frame, app: &mut App, area: Rect) {
             &["", "No matches."]
         };
         empty_hint(f, block, left, hint);
-        let b = Block::bordered()
-            .border_type(list_border(app))
+        let b = list_block(app)
             .title(" Preview ")
             .border_style(dim());
         f.render_widget(b, right);
@@ -604,8 +582,7 @@ pub(super) fn draw_playlists(f: &mut Frame, app: &mut App, area: Rect) {
     );
 
     let sel = app.selected();
-    let preview_block = Block::bordered()
-        .border_type(list_border(app))
+    let preview_block = list_block(app)
         .title(" Preview ")
         .border_style(dim());
     match app
@@ -616,9 +593,9 @@ pub(super) fn draw_playlists(f: &mut Frame, app: &mut App, area: Rect) {
             let show_album = right.width >= 70;
             let liked = app.store.liked_ids();
             let panel = app.panel_layout();
-            let rows = track_rows(tracks, None, show_album, &liked, panel);
+            let rows = track_rows(tracks, None, show_album, &liked, panel, &app.theme.columns);
             f.render_widget(
-                track_table(rows, show_album, preview_block, app.accent, panel),
+                track_table(rows, show_album, preview_block, app.accent, panel, &app.theme.columns),
                 right,
             );
         }

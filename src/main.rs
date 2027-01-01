@@ -60,6 +60,9 @@ struct Cli {
         help = "Print a shell completion script"
     )]
     completions: Option<Shell>,
+
+    #[arg(long, group = "action", help = "Print an example theme.ron")]
+    print_theme: bool,
 }
 
 fn tool_version(name: &str) -> Option<String> {
@@ -122,6 +125,10 @@ fn main() -> ExitCode {
 
     if let Some(shell) = cli.completions {
         clap_complete::generate(shell, &mut Cli::command(), "drift", &mut io::stdout());
+        return ExitCode::SUCCESS;
+    }
+    if cli.print_theme {
+        print!("{}", config::theme::EXAMPLE);
         return ExitCode::SUCCESS;
     }
     if cli.check {
@@ -239,7 +246,6 @@ fn event_loop(
     while !app.should_quit {
         let current = (app.screen_key(), terminal.size()?);
         if current != screen {
-            terminal.clear()?;
             screen = current;
             shown_sixel = None;
         }

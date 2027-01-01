@@ -7,6 +7,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Themes. Put theme files in a `themes/` folder next to `config.toml` and pick
+  the starting one with `main = "name"` under the new `[theme]` section (the
+  file name without `.ron`); without `main`, `theme.ron` in the config folder is
+  the `default` theme. New theme files are picked up without a restart: cycle
+  with `gt` / `gT` (rebindable as `next_theme` / `prev_theme`), or use
+  `:theme next`, `:theme prev` or `:theme <name>`. The active theme reloads
+  when you save its file, and a broken file reports the error while keeping the
+  last good theme. `drift --print-theme` prints a commented example based on the
+  default layout to copy and edit. A theme can set the colors used across the UI (`accent`, `text`,
+  `subtext`, `muted`, `background`, `on_accent`, `highlight`, `warning`,
+  `error`, `success`, `selection`), the border style (`none` is new and draws
+  only titles), single-cell glyph replacements (such as a different cursor bar
+  or heart), track list columns and their widths and colors, tab names, the
+  visualizer's bar width, gap and colors, and a custom pane layout built from
+  `Rows`/`Columns` splits of `List`, `Tabs`, `Player`, `NowPlaying`, `Cover`,
+  `Record`, `Lyrics`, `Visualizer`, `Queue`, `Controls`, `Status`, `Progress`, `Text`
+  templates with `{title}`/`{artist}`/`{elapsed}` and other placeholders,
+  `Frame`, `Style`, `Margin`, `Pattern` and `PerTab`. A layout in a theme shows
+  up as layout 5, and switching to a theme without one returns to the layout
+  from `config.toml`.
+- Layout 4, the turntable. `:layout 4` or `Ctrl-L` shows a spinning record on
+  the left with the cover art as its label, a tonearm that tracks the progress,
+  the title, artist, current lyric, times and controls underneath, and a
+  borderless list on the right. It falls back to the player bar above the list
+  in small windows. `L` shows lyrics below the list.
+- M3U playlists. `:import path/to/list.m3u` (or `.m3u8`) imports local files
+  matched to your library and YouTube URLs into a playlist named after the
+  file. `:export name` saves a playlist as `<name>.m3u8` in the download folder
+  with local file paths where available and YouTube URLs otherwise, reporting
+  skipped missing files.
+- `border = "none"` under `[ui]` (or `border: none` in `theme.ron`) hides panel
+  borders and leaves only the titles.
+- The first-run setup now asks for the screen layout (with a preview) and
+  panel border (with a preview), and writes an editable example based on the
+  default layout to `theme.ron` if you don't already have one.
+
+### Changed
+
+- The fallback artist splitter for plain credit strings only splits on `feat.`,
+  `ft.` and `×`; commas and `&` are left alone so names like `Tyler, The
+  Creator` and `Earth, Wind & Fire` stay whole. Sources that provide structured
+  artist lists still split on their own boundaries.
+- List panels no longer draw the row of key hints in their bottom border.
+  Context hints remain in the `?` help and autocomplete.
+- `:layout` and `[ui] layout` accept layouts 1 to 4, and 5 is reserved for a
+  custom layout in a theme.
+
+### Fixed
+
+- Closing or resizing the terminal no longer queries the cursor position via a
+  manual clear on every screen change, which could time out while the terminal
+  was still resizing.
+- Cover art thumbnails are now kept even on terminals that display real images,
+  so the turntable record has its label.
+
 ## [1.8.0] - 2026-12-17
 
 ### Added

@@ -60,12 +60,14 @@ pub enum Command {
     AddTo(String),
     Like(bool),
     Import(String),
+    Export(String),
     Artist,
     Similar,
     Album(Option<String>),
     PlaylistSearch(String),
     Lyrics,
     Layout(Option<u8>),
+    Theme(Option<String>),
     Scan,
     Help,
 }
@@ -108,12 +110,14 @@ pub const COMMAND_NAMES: &[&str] = &[
     "like",
     "unlike",
     "import",
+    "export",
     "artist",
     "similar",
     "album",
     "playlist",
     "lyrics",
     "layout",
+    "theme",
     "scan",
     "help",
 ];
@@ -273,10 +277,11 @@ pub fn parse(line: &str) -> Result<Option<Command>, String> {
         "unlike" => Like(false),
         "import" => {
             if arg.is_empty() {
-                return Err("usage: :import <youtube / youtube music playlist URL>".into());
+                return Err("usage: :import <playlist URL or .m3u file>".into());
             }
             Import(arg.to_string())
         }
+        "export" => Export(name_arg(arg, "export")?),
         "artist" | "ar" => Artist,
         "similar" | "radio" | "sim" => Similar,
         "album" | "albums" | "al" => Album((!arg.is_empty()).then(|| arg.to_string())),
@@ -292,8 +297,11 @@ pub fn parse(line: &str) -> Result<Option<Command>, String> {
             "1" => Some(1),
             "2" => Some(2),
             "3" => Some(3),
-            _ => return Err("usage: :layout [1|2|3]".into()),
+            "4" => Some(4),
+            "5" => Some(5),
+            _ => return Err("usage: :layout [1|2|3|4|5]".into()),
         }),
+        "theme" => Theme((!arg.is_empty()).then(|| arg.to_string())),
         "scan" | "rescan" => Scan,
         "help" | "h" => Help,
         other => return Err(format!("unknown command: :{other}  (try :help)")),
@@ -328,7 +336,7 @@ mod tests {
         assert_eq!(parse(":layout 2"), Ok(Some(Command::Layout(Some(2)))));
         assert_eq!(parse("layout 1"), Ok(Some(Command::Layout(Some(1)))));
         assert_eq!(parse("layout 3"), Ok(Some(Command::Layout(Some(3)))));
-        assert!(parse("layout 4").is_err());
+        assert!(parse("layout 6").is_err());
         assert!(parse("layout two").is_err());
         assert!(COMMAND_NAMES.contains(&"layout"));
     }

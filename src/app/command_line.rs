@@ -1,3 +1,4 @@
+use crate::data::m3u;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 
 use super::{is_ctrl, App, Mode, SearchKind, View};
@@ -283,7 +284,9 @@ impl App {
                 let track = self.target_track();
                 self.set_like(track, Some(liked));
             }
+            Command::Import(source) if m3u::is_playlist_path(&source) => self.import_m3u(&source),
             Command::Import(url) => self.start_import(url),
+            Command::Export(name) => self.export_m3u(&name),
             Command::Artist => self.go_to_artist(),
             Command::Similar => self.go_similar(),
             Command::Album(Some(q)) => self.start_collection_search(q, Kind::Album),
@@ -291,6 +294,7 @@ impl App {
             Command::PlaylistSearch(q) => self.start_collection_search(q, Kind::Playlist),
             Command::Lyrics => self.lyrics_panel = !self.lyrics_panel,
             Command::Layout(layout) => self.set_layout(layout),
+            Command::Theme(name) => self.pick_theme(name.as_deref().unwrap_or("next")),
             Command::Scan => self.scan_command(),
             Command::Help => self.open_help(),
         }

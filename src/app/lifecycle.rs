@@ -110,6 +110,9 @@ impl App {
         self.sync_hooks();
         self.sync_cava();
         self.check_sleep();
+        if self.tick.is_multiple_of(5) {
+            self.reload_theme();
+        }
         /* open the picker once nothing else is being typed, so keys aren't hijacked */
         if self.mode == Mode::Normal && !self.picks.is_empty() {
             self.mode = Mode::CollectionPick;
