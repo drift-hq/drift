@@ -1,6 +1,7 @@
 use anyhow::Result;
 
-use super::types::{Fallback, Recovery};
+use super::crossfade::Next;
+use super::types::{Fallback, Recovery, Upcoming};
 use super::{App, AppEvent, PlayState, Sleep};
 use crate::config::Audio;
 use crate::integrations::hooks::Event;
@@ -357,6 +358,10 @@ impl App {
     pub(super) fn queue_next(&mut self) {
         self.queued = None;
         self.gapless_want = None;
+        // mpv may still hold a song appended before the queue or mode changed.
+        if let Some(p) = self.player.as_mut() {
+            let _ = p.clear_upcoming();
+        }
         if self.shuffle
             || self.on_radio
             || self.repeat == RepeatMode::One
@@ -390,6 +395,28 @@ impl App {
                 self.gapless_want = Some(id.clone());
                 self.resolve_stream(&id);
             }
+        }
+    }
+
+    /// Re-plans the following song when the queue or a playback mode changes
+    /// after it was already appended to mpv or picked for a crossfade.
+    pub(super) fn sync_upcoming(&mut self) {
+        let next = self.current.and_then(|c| self.queue.get(c + 1));
+        let upcoming = Upcoming {
+            current: self.current,
+            next: next.map(|t| t.id.clone()),
+            len: self.queue.len(),
+            shuffle: self.shuffle,
+            repeat: Some(self.repeat),
+            stop_after_song: self.sleep == Some(Sleep::AfterSong),
+        };
+        if self.upcoming == upcoming {
+            return;
+        }
+        self.upcoming = upcoming;
+        if matches!(self.play_state, PlayState::Playing | PlayState::Paused) && self.want.is_none() {
+            self.xf_state = Next::Idle;
+            self.queue_next();
         }
     }
 

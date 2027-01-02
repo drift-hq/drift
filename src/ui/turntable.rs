@@ -184,7 +184,7 @@ pub(super) fn draw_record(
             return Some(RIM);
         }
         let lit = (dy.atan2(dx) + 2.3).cos().abs() > 0.93;
-        Some(match (dist as u32 % 3 == 0, lit) {
+        Some(match ((dist as u32).is_multiple_of(3), lit) {
             (true, true) => SHEEN,
             (true, false) | (false, true) => GROOVE,
             (false, false) => VINYL,

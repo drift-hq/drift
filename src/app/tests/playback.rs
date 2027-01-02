@@ -210,3 +210,54 @@ pub(super) fn check_volume_nan(app: &mut App) {
         .as_ref()
         .is_some_and(|status| status.level == Level::Error));
 }
+
+pub(super) fn check_late_mode_changes(app: &mut App) {
+    use crate::app::crossfade::Next;
+    use crate::app::navigation::Pick;
+    use crate::config::Crossfade;
+
+    app.queue = vec![track("aaaaaaaaaaa", "A"), track("bbbbbbbbbbb", "B")];
+    app.current = Some(0);
+    app.on_radio = false;
+    app.shuffle = false;
+    app.repeat = RepeatMode::Off;
+    app.sleep = None;
+    app.want = None;
+    app.xfade = None;
+    app.play_state = PlayState::Playing;
+    app.duration = 100.0;
+    app.position = 99.0;
+    app.crossfade = Crossfade {
+        enabled: true,
+        min_track: 0.0,
+        ..Crossfade::default()
+    };
+    app.sync_upcoming();
+
+    // "Stop after this song" set after the next song was already picked.
+    app.xf_state = Next::Picked(Pick::Queue(1));
+    app.sleep = Some(Sleep::AfterSong);
+    app.check_crossfade();
+    assert_eq!(app.current, Some(0));
+
+    // A queue edit throws the old pick away.
+    app.sleep = None;
+    app.sync_upcoming();
+    app.xf_state = Next::Picked(Pick::Queue(1));
+    app.play_next(track("ccccccccccc", "C"));
+    app.sync_upcoming();
+    assert!(matches!(app.xf_state, Next::Idle));
+    app.crossfade.enabled = false;
+}
+
+pub(super) fn check_restored_position(app: &mut App) {
+    app.queue = vec![track("aaaaaaaaaaa", "A")];
+    app.current = Some(0);
+    app.on_radio = false;
+    app.play_state = PlayState::Stopped;
+    app.position = 0.0;
+    app.resume = Some(("aaaaaaaaaaa".into(), 42.0));
+    assert_eq!(app.session_position(), 42.0);
+    app.resume = None;
+    assert_eq!(app.session_position(), 0.0);
+}

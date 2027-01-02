@@ -50,9 +50,7 @@ impl App {
     /// Switch to the named theme and watch its file. False if there is none.
     /// A file that does not load is reported and still watched.
     fn watch_theme(&mut self, name: &str) -> Option<bool> {
-        let Some((name, path)) = self.theme_list().into_iter().find(|t| t.0 == name) else {
-            return None;
-        };
+        let (name, path) = self.theme_list().into_iter().find(|t| t.0 == name)?;
         self.theme_name = name;
         self.theme_file = ThemeFile::new(path);
         match self.theme_file.poll() {
