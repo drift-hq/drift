@@ -231,7 +231,7 @@ fn cache_get(id: &str) -> Option<Stream> {
     (Instant::now() < *expires).then(|| stream.clone())
 }
 
-fn cache_put(id: &str, stream: Stream, ttl: Duration) {
+pub(crate) fn cache_put(id: &str, stream: Stream, ttl: Duration) {
     if let Ok(mut cache) = url_cache().lock() {
         let now = Instant::now();
         if cache.len() >= CACHE_CAPACITY {
@@ -239,6 +239,34 @@ fn cache_put(id: &str, stream: Stream, ttl: Duration) {
         }
         cache.insert(id.to_string(), (stream, now + ttl));
     }
+}
+
+/// Drops the cached URL for `id`, returning whether there was one.
+///
+/// A URL can start answering 403 well before `URL_TTL` is up, so one that
+/// failed to play must not be handed out again.
+pub fn forget_stream(id: &str) -> bool {
+    url_cache()
+        .lock()
+        .is_ok_and(|mut cache| cache.remove(id).is_some())
+}
+
+/// Whether a stream URL is cached for `id`, even one past its TTL.
+pub fn has_stream(id: &str) -> bool {
+    url_cache().lock().is_ok_and(|cache| cache.contains_key(id))
+}
+
+/// Resolves `id` with yt-dlp's default clients, for when the URL from the
+/// preferred client was refused. Asking that client again tends to fail the
+/// same way.
+pub fn resolve_fallback_stream(id: &str, audio: &Audio) -> Result<Stream, String> {
+    let url = ytdlp_stream(id, audio, None)?;
+    let stream = Stream {
+        url,
+        user_agent: None,
+    };
+    cache_put(id, stream.clone(), URL_TTL);
+    Ok(stream)
 }
 
 fn inflight() -> &'static Mutex<HashSet<String>> {
@@ -554,6 +582,18 @@ mod tests {
         assert_eq!(cache_get("cache-test-live"), Some(stream));
         assert_eq!(cache_get("cache-test-dead"), None);
         assert_eq!(cache_get("cache-test-missing"), None);
+    }
+
+    #[test]
+    fn forgotten_stream_is_not_reused() {
+        let stream = Stream {
+            url: "http://x".into(),
+            user_agent: None,
+        };
+        cache_put("forget-test", stream, Duration::from_secs(60));
+        assert!(forget_stream("forget-test"));
+        assert_eq!(cache_get("forget-test"), None);
+        assert!(!forget_stream("forget-test"));
     }
 
     #[test]

@@ -1,11 +1,16 @@
 use anyhow::Result;
 
+use super::types::{Fallback, Recovery};
 use super::{App, AppEvent, PlayState, Sleep};
+use crate::config::Audio;
 use crate::integrations::hooks::Event;
 use crate::media::local;
 use crate::data::model::{RepeatMode, Track};
 use crate::media::player::{Player, PlayerEvent};
 use crate::media::ytdlp;
+
+/// A stream ending with more than this many seconds left was cut off.
+const END_TOLERANCE: f64 = 10.0;
 
 impl App {
     pub(super) fn ensure_player(&mut self) -> Result<&mut Player> {
@@ -69,11 +74,14 @@ impl App {
             return;
         }
         match ev {
-            PlayerEvent::Position(Some(p)) => {
+            // Until the new file has loaded, mpv may still be reporting the
+            // previous song's position. Keeping it would make a retry start
+            // the new song from there.
+            PlayerEvent::Position(Some(p)) if self.play_state != PlayState::Loading => {
                 self.position = p;
                 self.check_crossfade();
             }
-            PlayerEvent::Position(None) => {}
+            PlayerEvent::Position(_) => {}
             PlayerEvent::Duration(Some(d)) => self.duration = d,
             PlayerEvent::Duration(None) => {}
             PlayerEvent::Paused(p) => match (self.play_state, p) {
@@ -91,8 +99,11 @@ impl App {
                 self.fail_streak = 0;
                 self.track_ended = false;
                 self.start_ramp();
-                self.record_play();
-                self.fire_hook(Event::SongStart);
+                // Reloading a song the user was already hearing is not a new play.
+                if !self.recovery.as_ref().is_some_and(|r| r.heard) {
+                    self.record_play();
+                    self.fire_hook(Event::SongStart);
+                }
                 self.prefetch_next();
                 self.queue_next();
                 if let Some((id, pos)) = self.resume.take() {
@@ -107,7 +118,15 @@ impl App {
             }
             PlayerEvent::EndOfFile => {
                 if self.play_state != PlayState::Stopped {
+                    // mpv reports a stream the server cut off as a normal end.
+                    if self.stream_cut_short() {
+                        self.finish_fade();
+                        if self.recover_stream() {
+                            return;
+                        }
+                    }
                     self.track_ended = true;
+                    self.recovery = None;
                     self.fire_hook(Event::SongEnd);
                     if self.sleep == Some(Sleep::AfterSong) {
                         self.stop_playback();
@@ -119,6 +138,9 @@ impl App {
             }
             PlayerEvent::LoadError(msg) => {
                 self.finish_fade();
+                if self.recover_stream() {
+                    return;
+                }
                 let name = self.now_track().map(Track::label).unwrap_or_default();
                 self.fail_streak = self.fail_streak.saturating_add(1);
                 if self.fail_streak >= 3 {
@@ -142,6 +164,67 @@ impl App {
                 }
             }
         }
+    }
+
+    fn stream_cut_short(&self) -> bool {
+        matches!(self.play_state, PlayState::Playing | PlayState::Paused)
+            && self.duration > 0.0
+            && self.position < self.duration - END_TOLERANCE
+            && self
+                .now_track()
+                .is_some_and(|track| ytdlp::has_stream(&track.id))
+    }
+
+    /// Reloads the current song by the next fallback, keeping its position.
+    /// Returns `false` once there is nothing left to try.
+    fn recover_stream(&mut self) -> bool {
+        let Some(id) = self.now_track().map(|track| track.id.clone()) else {
+            return false;
+        };
+        // Forget the URL even when giving up, so picking the song again works.
+        ytdlp::forget_stream(&id);
+        if local::is_local_id(&id) {
+            return false;
+        }
+        let previous = self.recovery.as_ref().filter(|r| r.id == id);
+        let fallback = match previous.map(|r| r.fallback) {
+            None => Fallback::AlternateLink,
+            Some(Fallback::AlternateLink) => Fallback::Download,
+            Some(Fallback::Download) => return false,
+        };
+        let audible = matches!(self.play_state, PlayState::Playing | PlayState::Paused);
+        let heard = previous.is_some_and(|r| r.heard) || (audible && self.position > 0.0);
+        if self.position > 0.0 {
+            self.resume = Some((id.clone(), self.position));
+        }
+        // After a mid-song failure mpv may move on to an appended song while
+        // the fallback is still being fetched.
+        if audible {
+            if let Some(player) = self.player.as_mut() {
+                // A dead mpv is restarted by the load that follows.
+                let _ = player.stop();
+            }
+        }
+        self.recovery = Some(Recovery {
+            id: id.clone(),
+            fallback,
+            heard,
+        });
+        self.play_state = PlayState::Loading;
+        self.want = Some(id.clone());
+        self.queued = None;
+        self.gapless_want = None;
+        match fallback {
+            Fallback::AlternateLink => {
+                self.info("Stream failed, getting a fresh link…");
+                self.spawn_resolve(&id, ytdlp::resolve_fallback_stream);
+            }
+            Fallback::Download => {
+                self.info("Stream failed again, downloading the song…");
+                self.fetch_audio(&id);
+            }
+        }
+        true
     }
 
     pub(super) fn record_play(&mut self) {
@@ -196,6 +279,14 @@ impl App {
     /* Start playing from the network right away; no full download first. */
 
     pub(super) fn resolve_stream(&mut self, id: &str) {
+        self.spawn_resolve(id, ytdlp::resolve_stream);
+    }
+
+    fn spawn_resolve(
+        &mut self,
+        id: &str,
+        resolve: fn(&str, &Audio) -> Result<ytdlp::Stream, String>,
+    ) {
         if self.resolving.as_deref() == Some(id) {
             return;
         }
@@ -204,7 +295,7 @@ impl App {
         let id = id.to_string();
         let audio = self.audio.clone();
         std::thread::spawn(move || {
-            let result = ytdlp::resolve_stream(&id, &audio);
+            let result = resolve(&id, &audio);
             let _ = tx.send(AppEvent::Stream { id, result });
         });
     }

@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -11,6 +11,7 @@ use crate::config::keys::Keymap;
 use crate::data::model::{RepeatMode, Track};
 use crate::media::player::PlayerEvent;
 use crate::data::store::LIKED_SONGS;
+use crate::media::ytdlp::{self, Stream};
 use crate::media::ytmusic::Page;
 
 use crate::config::keys::Keys;
@@ -176,6 +177,9 @@ fn playlist_drill_in() {
     assert_eq!(app.queue.len(), 1);
 
     check_pending_playback_events(&mut app);
+    check_stale_stream_retry(&mut app);
+    check_previous_position_is_ignored(&mut app);
+    check_cut_off_stream_resumes(&mut app);
     check_sleep_timer(&mut app);
     check_crossfade(&mut app);
     check_playlist_playback(&mut app);

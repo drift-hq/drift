@@ -239,3 +239,20 @@ pub struct Status {
     pub level: Level,
     pub at: Instant,
 }
+
+/// The ways left to rescue a song whose stream failed, in the order tried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Fallback {
+    /// Stream again from a URL issued to another yt-dlp client.
+    AlternateLink,
+    /// Let yt-dlp download the whole song and play it from disk.
+    Download,
+}
+
+/// Progress in rescuing the current song.
+pub(super) struct Recovery {
+    pub(super) id: String,
+    pub(super) fallback: Fallback,
+    /// The song was audible before it failed, so its play is already recorded.
+    pub(super) heard: bool,
+}

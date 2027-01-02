@@ -15,6 +15,7 @@ impl App {
         if !keep_resume {
             self.resume = None;
         }
+        self.recovery = None;
         self.on_radio = false;
         self.current = Some(i);
         self.played.insert(i);
@@ -129,6 +130,7 @@ impl App {
             self.current = self.queue.len().checked_sub(1);
             self.played = (0..self.queue.len()).collect();
         }
+        self.recovery = None;
         self.on_radio = true;
         self.resume_radio = true;
         self.result_cursor = Some(i);
