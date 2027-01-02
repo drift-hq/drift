@@ -2,10 +2,40 @@
 
 use ratatui::style::Color;
 
-use super::{Artist, Audio, Config, Discord, Lastfm, Listenbrainz, Playback, Ui};
+use super::{
+    Artist, Audio, Border, Config, Discord, Lastfm, Listenbrainz, Playback, ThemeChoice, Ui,
+};
 
 impl Config {
-    pub fn render(p: &Playback, a: &Artist, u: &Ui, d: &Discord, l: &Lastfm, lb: &Listenbrainz, au: &Audio) -> String {
+    pub fn render(
+        p: &Playback,
+        a: &Artist,
+        u: &Ui,
+        d: &Discord,
+        l: &Lastfm,
+        lb: &Listenbrainz,
+        au: &Audio,
+    ) -> String {
+        Self::render_theme(p, a, u, d, l, lb, au, &ThemeChoice::default())
+    }
+
+    pub fn render_theme(
+        p: &Playback,
+        a: &Artist,
+        u: &Ui,
+        d: &Discord,
+        l: &Lastfm,
+        lb: &Listenbrainz,
+        au: &Audio,
+        theme: &ThemeChoice,
+    ) -> String {
+        let border = match u.border {
+            Border::Plain => "plain",
+            Border::Rounded => "rounded",
+            Border::Double => "double",
+            Border::Thick => "thick",
+            Border::None => "none",
+        };
         let accent = match u.accent {
             Color::Reset => "reset",
             Color::Black => "black",
@@ -75,12 +105,31 @@ popular_first = {popular}
 #               light-cyan, white
 # Or use a hex value: \"#FF8800\"
 accent = \"{accent}\"
-# Screen layout. 1 is the classic list with a player bar at the bottom.
-# 2 is a panel grid: player on top, queue table, lyrics and cover on the right,
-# visualizer and status bar below. 3 is the dock: the list fills the screen with a wide now-playing band
-# along the bottom (cover, progress, controls and visualizer).
-# Switch while running with :layout 1, :layout 2 or :layout 3 (Ctrl+L cycles).
+# Screen layout:
+# 1 classic list with a player bar at the bottom
+# 2 panel grid: player, tabs, list, lyrics and cover, visualizer and status bar
+# 3 dock: full-screen list with a wide now-playing band along the bottom
+# 4 turntable: spinning record on the left, borderless list on the right
+# Switch while running with :layout 1-4 or Ctrl+L.
 layout = {layout}
+# Panel borders in layouts 2, 3 and 4: plain, rounded, double, thick or none.
+border = \"{border}\"
+# Layout 2: percent of the width for the list (40 to 85).
+list_width = {list_width}
+# Percent of the width for the L lyrics panel (20 to 60).
+lyrics_width = {lyrics_width}
+# Layout 2: the lyrics and cover column on the right.
+side_panel = {side_panel}
+# Layouts 2, 3 and 4: the visualizer and the bottom status bar.
+visualizer = {visualizer}
+status_bar = {status_bar}
+
+[theme]
+# Put theme files (same format as theme.ron) in a themes/ folder next to this
+# file. Set main to the one to start with, without .ron. Without it, theme.ron
+# is used. Cycle while running with gt / gT, or pick one with :theme <name>.
+# Run `drift --print-theme` for an example based on the default layout.
+main = {theme_main}
 
 [discord]
 # Show the current song in your Discord status. Create an application at
@@ -149,7 +198,7 @@ prefer_local = true
 extensions = [\"opus\", \"webm\", \"m4a\", \"mp3\", \"flac\", \"ogg\", \"wav\", \"aac\", \"mka\"]
 
 [visualizer]
-# Drive the layout 2 visualizer with cava (https://github.com/karlstav/cava)
+# Drive the panel visualizer with cava (https://github.com/karlstav/cava)
 # instead of the built-in animation. cava listens to your system audio, so it
 # also reacts to other programs. Falls back to the animation if cava stops.
 enabled = false
@@ -189,6 +238,13 @@ bars = 32
             popular = a.popular_first,
             accent = accent,
             layout = u.layout,
+            border = border,
+            list_width = u.list_width,
+            lyrics_width = u.lyrics_width,
+            side_panel = u.side_panel,
+            visualizer = u.visualizer,
+            status_bar = u.status_bar,
+            theme_main = toml::Value::String(theme.main.clone()),
             client_id = d.client_id,
             d_details = toml::Value::String(d.details.clone()),
             d_state = toml::Value::String(d.state.clone()),

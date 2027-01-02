@@ -1,5 +1,5 @@
 use std::collections::HashSet;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -11,6 +11,7 @@ use crate::config::keys::Keymap;
 use crate::data::model::{RepeatMode, Track};
 use crate::media::player::PlayerEvent;
 use crate::data::store::LIKED_SONGS;
+use crate::media::ytdlp::{self, Stream};
 use crate::media::ytmusic::Page;
 
 use crate::config::keys::Keys;
@@ -176,6 +177,9 @@ fn playlist_drill_in() {
     assert_eq!(app.queue.len(), 1);
 
     check_pending_playback_events(&mut app);
+    check_stale_stream_retry(&mut app);
+    check_previous_position_is_ignored(&mut app);
+    check_cut_off_stream_resumes(&mut app);
     check_sleep_timer(&mut app);
     check_crossfade(&mut app);
     check_playlist_playback(&mut app);
@@ -256,6 +260,32 @@ fn playlist_drill_in() {
     check_fail_streak_reset(&mut app);
 
     check_volume_nan(&mut app);
+    check_late_mode_changes(&mut app);
+    check_restored_position(&mut app);
     
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn themes_cycle_and_survive_a_broken_file() {
+    let (tx, _rx) = mpsc::channel();
+    let mut app = App::new(tx);
+    let dir = std::env::temp_dir().join(format!("drift-themes-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.ron"), "(layout: List, border: thick)").unwrap();
+    std::fs::write(dir.join("b.ron"), "(nope: 1)").unwrap();
+    app.themes_dir = Some(dir.clone());
+    app.init_theme("a");
+    assert_eq!((app.theme_name.as_str(), app.layout), ("a", crate::app::CUSTOM_LAYOUT));
+    app.cycle_theme(1);
+    assert_eq!(app.theme_name, "b");
+    assert!(app.status.as_ref().unwrap().text.starts_with("b.ron:"));
+    app.cycle_theme(1);
+    assert_eq!(app.theme_name, "default");
+    assert!(app.theme.layout.is_none() && app.layout != crate::app::CUSTOM_LAYOUT);
+    app.run_command("theme prev");
+    assert_eq!(app.theme_name, "b");
+    app.run_command("theme a");
+    assert_eq!(app.ui.border, crate::config::Border::Thick);
+    std::fs::remove_dir_all(dir).unwrap();
 }

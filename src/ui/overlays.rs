@@ -167,7 +167,7 @@ pub(super) const CMD_INFO: &[(&str, &str)] = &[
     ("lyrics", "show or hide the lyrics panel"),
     (
         "layout",
-        "switch screen layout: layout 1, 2 or 3, or cycle",
+        "switch screen layout: layout 1, 2, 3 or 4, or cycle",
     ),
     ("scan", "rescan your music folder for local songs"),
     ("help", "show key bindings"),

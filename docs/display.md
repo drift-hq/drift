@@ -2,7 +2,7 @@
 
 ## Layouts
 
-Drift has three screen layouts. Switch with `:layout 1`, `:layout 2`, `:layout 3` or `Ctrl-L` (which cycles through them), or pick the one you start with using `layout = 3` under `[ui]` in `config.toml`. A switch made while running lasts until you quit.
+Drift has four screen layouts. Switch with `:layout 1`, `:layout 2`, `:layout 3`, `:layout 4` or `Ctrl-L` (which cycles through them), or pick the one you start with using `layout = 3` under `[ui]` in `config.toml`. A switch made while running lasts until you quit. A custom layout in a theme appears as layout 5, see [Themes](configuration.md#themes).
 
 **Layout 1** is the classic one: tabs on top, a list in the middle and the player bar at the bottom.
 
@@ -30,9 +30,20 @@ Layout 3 gives the whole screen to the list and docks a wide now-playing band al
 
 The band needs a window at least 60 columns wide and 22 rows tall, and the visualizer 90 columns. Smaller windows get the layout 2 player bar above the list. `L` opens a lyrics panel on the right of the list (needs 70 columns), and `F` opens fullscreen lyrics.
 
+### Layout 4: the turntable
+
+Layout 4 puts a spinning record on the left and a borderless list on the right:
+
+- the cover art is drawn as the record's label, with a tonearm that moves inward as the song plays
+- the title (with its heart), artist, the current lyric line when lyrics are loaded and the panel is closed, elapsed and total time, and the controls sit under the record
+- the open tab's list fills the right side
+- the tab bar stays on top and the status bar at the bottom, like layout 3
+
+The record needs a window at least 80 columns wide and 18 rows tall; smaller windows fall back to the player bar above the list. `L` shows lyrics below the list. The record is drawn with half blocks, so it works in any terminal with true color.
+
 ### Tuning the layouts
 
-Under `[ui]` in `config.toml`: `border` (`plain`, `rounded`, `double` or `thick`) styles the panels in layouts 2 and 3; `list_width` (40 to 85, default 70) sets how much of the width the layout 2 list takes, the rest going to the lyrics and cover column; `lyrics_width` (20 to 60, default 40) sets the width of the `L` panel; and `side_panel`, `visualizer` and `status_bar` can each be set to `false` to hide that part. Out-of-range numbers fall back to the default with a warning.
+Under `[ui]` in `config.toml`: `border` (`plain`, `rounded`, `double`, `thick` or `none`) styles the panels in layouts 2, 3 and 4 (`none` hides the lines and keeps the titles); `list_width` (40 to 85, default 70) sets how much of the width the layout 2 list takes, the rest going to the lyrics and cover column; `lyrics_width` (20 to 60, default 40) sets the width of the `L` panel; and `side_panel`, `visualizer` and `status_bar` can each be set to `false` to hide that part. Out-of-range numbers fall back to the default with a warning.
 
 ## Lyrics and cover art
 

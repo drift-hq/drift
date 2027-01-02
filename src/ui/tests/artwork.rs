@@ -155,6 +155,7 @@ pub(super) fn check_artwork_layout(app: &mut App) {
     assert!(text(&term).contains("Loading cover"));
     app.cover_id = app.lyrics_id.clone();
     app.cover = None;
+    app.cover_thumb = None;
     term.draw(|f| draw(f, app)).unwrap();
     assert!(text(&term).contains("Cover art unavailable"));
 

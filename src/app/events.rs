@@ -152,14 +152,10 @@ impl App {
             }
             AppEvent::Cover { id, image } => {
                 if self.cover_id.as_deref() == Some(id.as_str()) {
-                    match (&self.image_picker, image) {
-                        (Some(picker), Some(image)) => {
-                            self.cover = Some(
-                                picker.new_resize_protocol(image::DynamicImage::ImageRgb8(image)),
-                            );
-                        }
-                        (None, Some(image)) => self.cover_thumb = Some(cover::thumbnail(&image)),
-                        _ => {}
+                    self.cover_thumb = image.as_ref().map(cover::thumbnail);
+                    if let (Some(picker), Some(image)) = (&self.image_picker, image) {
+                        let image = image::DynamicImage::ImageRgb8(image);
+                        self.cover = Some(picker.new_resize_protocol(image));
                     }
                     self.cover_loading = false;
                 }

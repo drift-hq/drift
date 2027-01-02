@@ -7,7 +7,8 @@ use ratatui::widgets::{Block, BorderType, Cell, Clear, Paragraph, Row, Table, Ta
 use ratatui::Frame;
 
 use crate::app::{
-    App, Level, LyricsState, MenuAction, Mode, PlayState, SearchKind, SixelImage, View, NO_KEY,
+    App, Level, LyricsState, MenuAction, Mode, PlayState, SearchKind, SixelImage, View,
+    CUSTOM_LAYOUT, NO_KEY,
 };
 use crate::media::lyrics::Lyrics;
 use crate::data::model::{fmt_time, Track};
@@ -16,23 +17,27 @@ use ratatui_image::picker::ProtocolType;
 use ratatui_image::{Resize, StatefulImage};
 
 mod cover;
+mod custom;
 mod help;
 mod lists;
 mod lyrics;
 mod now_playing;
 mod overlays;
 mod panels;
+mod turntable;
 #[cfg(test)]
 mod tests;
 
 pub use help::help_page_count;
 use cover::*;
+use custom::*;
 use help::*;
 use lists::*;
 use lyrics::*;
 use now_playing::*;
 use overlays::*;
 use panels::*;
+use turntable::*;
 
 /* The five ways lyrics get drawn: the side panel, centered fullscreen, the
 left-aligned column next to the cover art, the small centered window under
@@ -54,8 +59,13 @@ const CURSOR: &str = "▎";
 const HEART: &str = "♥";
 const LYRIC_HIGHLIGHT_BG: Color = Color::Rgb(30, 30, 30);
 
+const SELECTION_BG: Color = Color::Rgb(1, 0, 1);
+
 fn selected_style(accent: Color) -> Style {
-    Style::new().fg(accent).add_modifier(Modifier::BOLD)
+    Style::new()
+        .fg(accent)
+        .bg(SELECTION_BG)
+        .add_modifier(Modifier::BOLD)
 }
 
 /* Swap the leading space of a menu line for the cursor bar. */
@@ -79,13 +89,20 @@ fn dim() -> Style {
 }
 
 pub fn draw(f: &mut Frame, app: &mut App) {
+    draw_screen(f, app);
+    let accent = app.theme_accent();
+    recolor(f.buffer_mut(), &app.theme, accent);
+}
+
+fn draw_screen(f: &mut Frame, app: &mut App) {
     app.sixel = None;
     let area = f.area();
     if app.panel_layout() {
-        if app.layout == 3 {
-            draw_dock(f, app, area);
-        } else {
-            draw_panels(f, app, area);
+        match app.layout {
+            3 => draw_dock(f, app, area),
+            4 => draw_turntable(f, app, area),
+            CUSTOM_LAYOUT => draw_custom(f, app, area),
+            _ => draw_panels(f, app, area),
         }
         draw_overlays(f, app, area);
         return;
@@ -180,30 +197,34 @@ fn draw_overlays(f: &mut Frame, app: &mut App, area: Rect) {
     }
 }
 
-/* Border type for the list blocks: the `[ui] border` setting in layouts 2
-and 3, plain in layout 1. */
-fn list_border(app: &App) -> BorderType {
-    if app.panel_layout() {
-        border_type(app)
-    } else {
-        BorderType::Plain
+fn list_block(app: &App) -> Block<'static> {
+    match app.layout {
+        4 if app.panel_layout() => Block::new(),
+        _ if app.panel_layout() => framed(app),
+        _ => Block::bordered(),
     }
 }
 
 fn border_type(app: &App) -> BorderType {
     use crate::config::Border;
     match app.ui.border {
-        Border::Plain => BorderType::Plain,
+        Border::Plain | Border::None => BorderType::Plain,
         Border::Rounded => BorderType::Rounded,
         Border::Double => BorderType::Double,
         Border::Thick => BorderType::Thick,
     }
 }
 
+fn framed(app: &App) -> Block<'static> {
+    if app.ui.border == crate::config::Border::None {
+        Block::new()
+    } else {
+        Block::bordered().border_type(border_type(app))
+    }
+}
+
 fn panel_block(app: &App) -> Block<'static> {
-    Block::bordered()
-        .border_type(border_type(app))
-        .border_style(dim())
+    framed(app).border_style(dim())
 }
 
 /* The list for whichever tab is open. */

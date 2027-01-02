@@ -46,13 +46,16 @@ Installation, usage and configuration are covered in [the Drift User Guide](http
   - Listening history and play counts
   - Your queue comes back when you restart
 - Synced lyrics and cover art in four fullscreen layouts, with real images on Kitty, iTerm2 and Sixel terminals
+- Four screen layouts plus a custom one: classic list, panels, dock and a spinning turntable, or design your own pane layout in a theme
+- Themes in `theme.ron` or a `themes/` folder: colors, borders, glyphs, track columns, tab names, visualizer and full pane layouts. `drift --print-theme` prints an example based on the default layout to copy and edit; cycle with `gt`/`gT` or switch with `:theme`
 - Offline listening: download songs in their original format with no ffmpeg, and play your local music folder
+- M3U import and export for your playlists
 - Integrations
   - MPRIS, macOS Now Playing and Windows media controls
   - Discord rich presence, with the text, button and cover set by templates like `{title}` and `{artist}` in `config.toml`
   - Last.fm and ListenBrainz scrobbling
   - Event hooks that run any program
-- One TOML file for settings, every main-view key rebindable, and a first-run setup that writes it for you
+- One TOML file for settings, every main-view key rebindable, and a first-run setup with layout and border pickers that also writes an editable example `theme.ron`
 
 ## Contributing
 

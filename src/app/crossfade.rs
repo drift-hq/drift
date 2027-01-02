@@ -312,6 +312,10 @@ impl App {
         let Next::Picked(pick) = self.xf_state else {
             return;
         };
+        // Either can be switched on after the next song was already picked.
+        if self.sleep == Some(Sleep::AfterSong) || self.repeat == RepeatMode::One {
+            return;
+        }
         if left > len + LOAD_LEAD {
             return;
         }

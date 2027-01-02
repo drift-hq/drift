@@ -30,13 +30,16 @@ popular_first = false # list an artist's most popular songs first, then more bel
 
 [ui]
 accent = "cyan"       # a color name or a hex value like "#FF8800"
-layout = 1            # 1, 2 or 3, see Layouts
-border = "plain"      # panel borders in layouts 2 and 3: plain, rounded, double or thick
+layout = 1            # 1 to 4, see Layouts (a custom layout in a theme is 5)
+border = "plain"      # panel borders in layouts 2, 3 and 4: plain, rounded, double, thick or none
 list_width = 70       # layout 2: percent of the width for the list, 40 to 85
 lyrics_width = 40     # percent of the width for the L lyrics panel, 20 to 60
 side_panel = true     # layout 2: the lyrics and cover column on the right
-visualizer = true     # layouts 2 and 3: the visualizer
-status_bar = true     # layouts 2 and 3: the bottom status bar
+visualizer = true     # layouts 2, 3 and 4: the visualizer
+status_bar = true     # layouts 2, 3 and 4: the bottom status bar
+
+[theme]
+main = ""             # starting theme from themes/, without .ron; empty uses theme.ron
 
 [discord]
 client_id = ""        # set this to enable Discord rich presence
@@ -117,6 +120,84 @@ Drift can play the audio files in your music folder without the network. By defa
 - **Your own files** work too. Names like `Artist - Title.mp3` are split into artist and title; anything else uses the file name as the title and `Unknown` as the artist. They have no cover art, no Discord presence and nothing to download, but lyrics, scrobbling, likes, history and session restore work.
 - **Which files count:** `extensions` (case-insensitive). Hidden files and folders are skipped, and `recursive = false` ignores subfolders.
 
+### Themes
+
+Themes restyle the whole interface. Put `.ron` theme files in a `themes/` folder
+next to `config.toml` (see [Where Drift keeps its files](#where-drift-keeps-its-files))
+and choose the one Drift starts with in `config.toml`:
+
+```toml
+[theme]
+main = "mine"
+```
+
+`main` is the file name without `.ron`. Leave it empty to use `theme.ron`
+directly in the config folder as the `default` theme. Without any theme files,
+Drift keeps its built-in look.
+
+`gt` and `gT` cycle through the themes, or use `:theme next`, `:theme prev` or
+`:theme <name>`. New files in `themes/` appear in the cycle without a restart,
+and the active theme is reread when you save its file, so you can tune colors
+live. A broken theme file shows a message and keeps the last good look. Both
+`next_theme` and `prev_theme` can be rebound under `[keys]`.
+
+`drift --print-theme` prints a commented example based on the default layout,
+ready to copy into `theme.ron` or `themes/` and edit into your own theme. The
+first-run setup also writes it to `theme.ron` for you, unless you already have
+one; uncomment and edit the parts you want to change.
+
+Settings in a theme file are written in [RON](https://ron-rs.github.io/ron/) and
+cover:
+
+- **`colors`**: replaces the role colors used across the UI. `accent`, `text`,
+  `subtext`, `muted`, `background`, `on_accent`, `highlight`, `warning`,
+  `error`, `success` and `selection`. Each is a color name or `#RRGGBB`.
+- **`border`**: `plain`, `rounded`, `double`, `thick` or `none`, overriding
+  `[ui] border` for the session.
+- **`glyphs`**: swaps any one-cell character for another everywhere on screen,
+  for example `{"▎": "❯", "♥": "★"}` for the cursor bar and the liked heart.
+- **`columns`**: replaces the track list columns with any order of `Marker`,
+  `Number`, `Title`, `Artist`, `Album`, `Duration` and `Liked`, each with a
+  `Length(cells)` or `Fill(weight)` width, an optional `label` and `color`.
+- **`tabs`**: replacement names for the five tabs, in tab order.
+- **`visualizer`**: `width` (1 to 20), `gap` (0 to 20) and `colors`, a list of
+  colors from the bottom up.
+- **`layout`**: a custom screen layout. `Rows` and `Columns` split space among
+  children sized with `Length`, `Percent`, `Min` or `Fill`. Panes are `List`
+  (exactly one), `Tabs`, `Player`, `NowPlaying`, `Cover`, `Record`, `Lyrics`,
+  `Visualizer`, `Queue`, `Controls`, `Status`, `Progress`, `Text` (lines of
+  segments that can use placeholders like `{title}`, `{artist}`, `{elapsed}`
+  and `{liked}`), `Empty`, and wrappers `Frame(title, footer, align, line)`,
+  `Style(colors, border)`, `Margin(x, y)`, `Pattern(glyph, fg)` and `PerTab`.
+
+The example, also printed by `drift --print-theme` (uncomment what you want):
+
+```ron
+(
+    // colors: (
+    //     accent: "#c4a7e7",
+    //     text: "#e0def4",
+    //     subtext: "#908caa",
+    //     muted: "#6e6a86",
+    //     warning: "#f6c177",
+    //     error: "#eb6f92",
+    //     success: "#9ccfd8",
+    // ),
+    // border: plain,
+    // layout: Rows([
+    //     Length(1, Tabs),
+    //     Fill(1, List),
+    //     Length(4, NowPlaying),
+    // ]),
+)
+```
+
+A `layout` in a theme becomes layout 5 and is selected automatically when the
+theme is picked; `:layout` still switches between it and the built-in layouts.
+Switching to a theme without a layout returns to the layout from `config.toml`.
+A theme that places a `Lyrics` pane starts with the lyrics panel open, and `L`
+hides and shows it.
+
 ### Custom keys
 
 To change keys, add a `[keys]` section to `config.toml`. Each line sets an action to one key or a list of keys and replaces that action's default keys. Everything you leave out keeps its default.
@@ -156,6 +237,8 @@ A key is a character (`"x"`, `"G"`, `"/"`), a name (`space`, `enter`, `esc`, `ta
 | `go_artist` `go_similar` `go_album` `save_album` | `ga` / `gs` / `gb` / `gB` |
 | `download` `download_selected` `download_all` | `D` / `gd` / `gD` |
 | `lyrics_panel` `lyrics` | `L` / `F` |
+| `toggle_layout` | `ctrl+l` |
+| `next_theme` `prev_theme` | `gt` / `gT` |
 | `search` `command` | `/` / `:` |
 | `help` | `?` |
 | `quit` | `q` |
@@ -178,6 +261,7 @@ On Linux the directories below are the defaults. On macOS and Windows Drift uses
 | What | File | Directory |
 | --- | --- | --- |
 | Settings | `config.toml` | config (`~/.config/drift/`) |
+| Themes | `theme.ron`, `themes/*.ron` | config |
 | Playlists and likes | `playlists.json` | config |
 | Last.fm session | `lastfm.json` | config |
 | Saved session | `session.json` | state (`~/.local/state/drift/`) |

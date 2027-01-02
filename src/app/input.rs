@@ -137,6 +137,8 @@ impl App {
             }
             Action::LyricsPanel => self.lyrics_panel = !self.lyrics_panel,
             Action::ToggleLayout => self.set_layout(None),
+            Action::NextTheme => self.cycle_theme(1),
+            Action::PrevTheme => self.cycle_theme(-1),
             Action::Lyrics => self.open_lyrics(),
             Action::GoArtist => self.go_to_artist(),
             Action::GoSimilar => self.go_similar(),

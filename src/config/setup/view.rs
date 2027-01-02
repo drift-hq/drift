@@ -47,6 +47,24 @@ impl Wizard {
                     out.extend(self.field(accent, w));
                 } else {
                     out.extend(self.options(accent));
+                    match step {
+                        Step::Layout => {
+                            out.push(Line::from(""));
+                            out.push(Line::styled("Preview", dim()));
+                            for row in layout_preview(self.cursor + 1) {
+                                out.push(Line::styled(format!("  {row}"), plain()));
+                            }
+                        }
+                        Step::Border => {
+                            out.push(Line::from(""));
+                            out.push(Line::styled("Preview", dim()));
+                            let border = BORDERS[self.cursor.min(BORDERS.len() - 1)].2;
+                            for row in border_preview(border) {
+                                out.push(Line::styled(format!("  {row}"), tint(accent)));
+                            }
+                        }
+                        _ => {}
+                    }
                 }
             }
         }
@@ -224,6 +242,9 @@ impl Wizard {
             "" => "off".to_string(),
             name => name.to_string(),
         };
+        let layout_index = usize::from(a.layout.saturating_sub(1)).min(LAYOUTS.len() - 1);
+        let layout = format!("{} ({})", LAYOUTS[layout_index].0, a.layout);
+        let border = BORDERS[a.border.min(BORDERS.len() - 1)].0;
         vec![
             (
                 "Accent",
@@ -231,6 +252,18 @@ impl Wizard {
                     Span::styled("● ", tint(accent_color)),
                     Span::styled(accent_name, strong()),
                 ],
+            ),
+            (
+                "Theme",
+                vec![Span::styled("theme.ron (example)", strong())],
+            ),
+            (
+                "Layout",
+                vec![Span::styled(layout, strong())],
+            ),
+            (
+                "Border",
+                vec![Span::styled(border, strong())],
             ),
             (
                 "Volume",
@@ -290,7 +323,7 @@ impl Wizard {
                     spans.push(Span::styled("● ", tint(color)));
                 }
                 spans.push(Span::styled(
-                    c.label,
+                    c.label.clone(),
                     if on { bold(accent) } else { plain() },
                 ));
                 if !c.hint.is_empty() {
@@ -362,6 +395,41 @@ impl Wizard {
             spans.push(Span::styled(format!(" {action}"), dim()));
         }
         Line::from(spans)
+    }
+}
+
+pub(super) fn layout_preview(layout: usize) -> [&'static str; 3] {
+    match layout {
+        2 => [
+            "player · tabs",
+            "list  │  lyrics + cover",
+            "visualizer · status",
+        ],
+        3 => [
+            "tabs",
+            "list",
+            "cover · now playing · visualizer",
+        ],
+        4 => [
+            "tabs",
+            "record  │  list",
+            "song info · controls · status",
+        ],
+        _ => [
+            "tabs",
+            "list",
+            "player bar · progress · controls",
+        ],
+    }
+}
+
+pub(super) fn border_preview(border: Border) -> [&'static str; 3] {
+    match border {
+        Border::Plain => ["┌──────────┐", "│  content │", "└──────────┘"],
+        Border::Rounded => ["╭──────────╮", "│  content │", "╰──────────╯"],
+        Border::Double => ["╔══════════╗", "║  content ║", "╚══════════╝"],
+        Border::Thick => ["┏━━━━━━━━━━┓", "┃  content ┃", "┗━━━━━━━━━━┛"],
+        Border::None => ["  title", "  content", ""],
     }
 }
 

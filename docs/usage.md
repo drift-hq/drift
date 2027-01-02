@@ -4,14 +4,15 @@
 
 The first time you start Drift in a terminal without a `config.toml`, a short full-screen setup opens. It checks that `mpv` and `yt-dlp` are installed and then asks for:
 
-- the accent color and the starting volume
+- the accent color, screen layout (with a preview) and panel border, and writes an editable example `theme.ron` based on the default layout
+- the starting volume
 - whether to restore your queue and position between sessions
 - streaming or downloading, and the download folder
 - browser cookies for yt-dlp, in case YouTube asks you to sign in
 - Last.fm, including the sign-in
 - Discord rich presence
 
-Every question has a default, and a review screen comes last. The setup writes `config.toml` and starts the player. Press `Esc` on the first screen to skip it. Drift then runs with the defaults and doesn't create a config file. Skipped parts, like ListenBrainz, can always be added by hand later, see [Configuration](configuration.md#configuration).
+The layout and border have their own previews. Setup also leaves an example `theme.ron` next to `config.toml` (unless you already have one), with the default layout and other options commented out for you to edit. A theme with its own border or layout replaces the layout and border choices while it is active. Every question has a default, and a review screen comes last. The setup writes `config.toml` and starts the player. Press `Esc` on the first screen to skip it; Drift writes the defaults to `config.toml` and starts with those. Skipped parts, like ListenBrainz, can always be added by hand later, see [Configuration](configuration.md#configuration).
 
 ## Usage
 
@@ -20,6 +21,7 @@ drift                    # start the player
 drift "daft punk"        # start with a search
 drift --check            # check that mpv and yt-dlp are installed
 drift --completions zsh  # print a shell completion script
+drift --print-theme      # print an example theme.ron based on the default layout
 drift --lastfm-login     # sign in to Last.fm
 drift --lastfm-logout    # sign out of Last.fm
 drift --help
@@ -146,6 +148,8 @@ Press `:` to open the command line. Most commands have short aliases (`:vol`, `:
 | `:rename "old" "new"` | rename a playlist |
 | `:like` `:unlike` | add the selected song to / remove it from Liked Songs |
 | `:import URL` | import a YouTube / YouTube Music playlist |
+| `:import file.m3u` | import a local `.m3u` / `.m3u8` playlist |
+| `:export name` | save a playlist as an `.m3u8` file in the download folder |
 | `:album [query]` | open the selected song's album, or search albums |
 | `:playlist query` | search YouTube Music playlists |
 | `:similar` | songs similar to the selected one (also `:radio`) |
@@ -154,7 +158,8 @@ Press `:` to open the command line. Most commands have short aliases (`:vol`, `:
 | `:scan` | rescan the music folder for local songs |
 | `:results` `:queue` `:playlists` `:recent` `:mostplayed` | switch view |
 | `:lyrics` | toggle the lyrics panel |
-| `:layout [1\|2\|3]` | switch the screen layout, or cycle without an argument (also `Ctrl-L`) |
+| `:layout [1\|2\|3\|4]` | switch the screen layout, or cycle without an argument (also `Ctrl-L`); 5 picks a theme layout |
+| `:theme [name]` | switch theme from `themes/`; `next` / `prev` cycle (also `gt` / `gT`) |
 | `:help` | open the help |
 | `:quit` | quit |
 

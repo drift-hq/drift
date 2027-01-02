@@ -231,8 +231,12 @@ fn layout_command_and_key_switch_layouts() {
     press(&mut app, KeyCode::Char('l'));
     assert_eq!(app.layout, 3);
     press(&mut app, KeyCode::Char('l'));
+    assert_eq!(app.layout, 4);
+    press(&mut app, KeyCode::Char('l'));
     assert_eq!(app.layout, 1);
 
+    app.run_command("layout 4");
+    assert_eq!(app.layout, 4);
     app.run_command("layout 3");
     assert_eq!(app.layout, 3);
     app.run_command("layout 2");
@@ -256,4 +260,18 @@ fn panel_footer_shows_status_but_no_mode_or_totals() {
     app.info("hello there");
     term.draw(|f| draw(f, &mut app)).unwrap();
     assert!(screen(&term).last().unwrap().contains("hello there"));
+}
+
+#[test]
+fn turntable_layout_survives_any_size() {
+    for (w, h) in [(200, 60), (120, 32), (80, 20), (79, 20), (30, 6), (1, 1)] {
+        let mut app = panel_app();
+        app.layout = 4;
+        let mut term = Terminal::new(TestBackend::new(w, h)).unwrap();
+        term.draw(|f| draw(f, &mut app)).unwrap();
+        if w >= 80 && h >= 20 {
+            assert!(text(&term).contains('▀'), "no record at {w}x{h}");
+            assert!(text(&term).contains("0:27 / 1:30"));
+        }
+    }
 }

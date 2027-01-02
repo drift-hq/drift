@@ -59,6 +59,23 @@ impl App {
         }
     }
 
+    /// A restored song has not started yet, so `position` is still zero; keep
+    /// the saved one until it loads.
+    pub(super) fn session_position(&self) -> f64 {
+        if self.on_radio {
+            return 0.0;
+        }
+        let current = self.current.and_then(|c| self.queue.get(c));
+        match (&self.resume, current) {
+            (Some((id, pos)), Some(track))
+                if self.play_state == PlayState::Stopped && track.id == *id =>
+            {
+                *pos
+            }
+            _ => self.position,
+        }
+    }
+
     pub(super) fn save_session(&mut self, force: bool) -> Result<()> {
         if !self.owns_session {
             return Ok(());
@@ -66,7 +83,7 @@ impl App {
         let session = Session {
             queue: self.queue.clone(),
             current: self.current,
-            position: if self.on_radio { 0.0 } else { self.position },
+            position: self.session_position(),
         };
         let text = session.render()?;
         if !force && text == self.saved {
@@ -110,6 +127,10 @@ impl App {
         self.sync_hooks();
         self.sync_cava();
         self.check_sleep();
+        self.sync_upcoming();
+        if self.tick.is_multiple_of(5) {
+            self.reload_theme();
+        }
         /* open the picker once nothing else is being typed, so keys aren't hijacked */
         if self.mode == Mode::Normal && !self.picks.is_empty() {
             self.mode = Mode::CollectionPick;

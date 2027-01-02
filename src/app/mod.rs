@@ -19,12 +19,14 @@ mod playlists;
 mod queue;
 mod selection;
 mod sleep;
+mod theme;
 mod types;
 mod views;
 
 #[cfg(test)]
 mod tests;
 
+pub use theme::CUSTOM_LAYOUT;
 pub use types::{
     AppEvent, Level, LyricsState, MenuAction, MenuItem, Mode, PlayState, SearchKind, SixelImage,
     Sleep, Status, View, NO_KEY,
@@ -41,6 +43,7 @@ use ratatui::widgets::TableState;
 use ratatui_image::picker::Picker;
 use ratatui_image::protocol::StatefulProtocol;
 
+use crate::config::theme::{Theme, ThemeFile};
 use crate::config::{self, Audio, Config};
 use crate::integrations::discord::Discord;
 use crate::data::history::History;
@@ -143,12 +146,22 @@ pub struct App {
     pub accent: ratatui::style::Color,
     pub layout: u8,
     pub ui: crate::config::Ui,
+    pub theme: Theme,
+    theme_generation: u32,
+    theme_file: ThemeFile,
+    theme_name: String,
+    theme_path: Option<std::path::PathBuf>,
+    themes_dir: Option<std::path::PathBuf>,
+    theme_opened_lyrics: bool,
+    config_ui: crate::config::Ui,
     played: HashSet<usize>,
     radio_played: HashSet<usize>,
     resume_radio: bool,
     fail_streak: u8,
     want: Option<String>,
+    recovery: Option<types::Recovery>,
     gapless_want: Option<String>,
+    upcoming: types::Upcoming,
     queued: Option<(usize, String)>,
     crossfade: config::Crossfade,
     xfade: Option<crossfade::Xfade>,
@@ -307,15 +320,25 @@ impl App {
             sleep: None,
             shuffle: p.shuffle,
             repeat: p.repeat,
-            accent: cfg.ui.accent,
+            accent: theme::ACCENT_SLOT,
             layout: cfg.ui.layout,
             ui: cfg.ui,
+            theme: Theme::default(),
+            theme_generation: 0,
+            theme_file: ThemeFile::default(),
+            theme_name: String::new(),
+            theme_path: Config::theme_path().filter(|_| !cfg!(test)),
+            themes_dir: Config::themes_dir().filter(|_| !cfg!(test)),
+            theme_opened_lyrics: false,
+            config_ui: cfg.ui,
             played: HashSet::new(),
             radio_played: HashSet::new(),
             resume_radio: false,
             fail_streak: 0,
             want: None,
+            recovery: None,
             gapless_want: None,
+            upcoming: Default::default(),
             queued: None,
             crossfade: cfg.crossfade,
             xfade: None,
@@ -378,6 +401,7 @@ impl App {
             Some(w) => app.error(w),
             None => app.info("Hello! Press / to search, and ? for help"),
         }
+        app.init_theme(&cfg.theme.main);
         app.hooks.fire(Event::Start, app.hook_context(None));
         app
     }

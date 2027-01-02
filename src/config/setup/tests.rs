@@ -10,6 +10,8 @@ fn wrap_breaks_long_words() {
 fn answers_render_into_a_valid_config() {
     let answers = Answers {
         accent: 2,
+        layout: 3,
+        border: 2,
         volume: 35,
         restore: false,
         download: true,
@@ -26,6 +28,9 @@ fn answers_render_into_a_valid_config() {
     };
     let c: Config = toml::from_str(&answers.render()).unwrap();
     assert_eq!(c.ui.accent, Color::Magenta);
+    assert_eq!(c.ui.layout, 3);
+    assert_eq!(c.ui.border, Border::Double);
+    assert!(c.theme.main.is_empty());
     assert_eq!(c.playback.volume, 35);
     assert!(!c.playback.restore_session);
     assert!(c.audio.download);
@@ -40,6 +45,9 @@ fn answers_render_into_a_valid_config() {
 fn default_answers_match_default_config() {
     let c: Config = toml::from_str(&Answers::default().render()).unwrap();
     assert_eq!(c.ui.accent, Color::Cyan);
+    assert_eq!(c.ui.layout, 1);
+    assert_eq!(c.ui.border, Border::Plain);
+    assert!(c.theme.main.is_empty());
     assert_eq!(c.playback.volume, DEFAULT_VOLUME);
     assert!(c.playback.restore_session);
     assert!(!c.audio.download);

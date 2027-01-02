@@ -333,6 +333,11 @@ impl Player {
         Ok(true)
     }
 
+    /// Drops everything after the song that is playing.
+    pub fn clear_upcoming(&mut self) -> Result<()> {
+        self.send(json!(["playlist-clear"]))
+    }
+
     pub fn append_stream(&mut self, url: &str, user_agent: Option<&str>) -> Result<bool> {
         if user_agent.unwrap_or(MPV_DEFAULT_UA) != self.agent {
             return Ok(false);

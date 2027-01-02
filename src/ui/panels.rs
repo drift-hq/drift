@@ -1,5 +1,6 @@
 /* Window chrome: the layout 2 and 3 panels, the layout 3 dock and the tab bar. */
 
+use crate::config::theme::segment_color;
 use super::*;
 
 pub(super) fn draw_panels(f: &mut Frame, app: &mut App, area: Rect) {
@@ -340,6 +341,7 @@ pub(super) fn draw_panel_tabs(f: &mut Frame, app: &App, area: Rect) {
         .add_modifier(Modifier::BOLD | Modifier::UNDERLINED);
     let mut spans = Vec::new();
     for (i, (title, count)) in titles.into_iter().enumerate() {
+        let title = app.theme.tabs.get(i).map_or(title, String::as_str);
         spans.push(Span::raw("  "));
         if i == app.view.idx() {
             spans.push(Span::styled(format!("{title} {count}"), active));
@@ -394,14 +396,16 @@ pub(super) fn draw_visualizer(f: &mut Frame, app: &App, area: Rect) {
     let block = panel_block(app);
     let inner = block.inner(area).inner(Margin::new(1, 0));
     f.render_widget(block, area);
-    if inner.width < 3 || inner.height == 0 {
+    let shape = &app.theme.visualizer;
+    let (width, gap) = (usize::from(shape.width), usize::from(shape.gap));
+    if usize::from(inner.width) < width || inner.height == 0 {
         return;
     }
     let playing = app.play_state == PlayState::Playing;
     let style = Style::new().fg(if playing { app.accent } else { Color::DarkGray });
-    let bars = (usize::from(inner.width) + 1) / 3;
+    let bars = (usize::from(inner.width) + gap) / (width + gap);
     let rows = usize::from(inner.height);
-    let used = (bars * 3).saturating_sub(1) as u16;
+    let used = (bars * (width + gap)).saturating_sub(gap) as u16;
     let area = Rect::new(
         inner.x + (inner.width - used) / 2,
         inner.y,
@@ -428,9 +432,14 @@ pub(super) fn draw_visualizer(f: &mut Frame, app: &App, area: Rect) {
         .map(|row| {
             let from_bottom = rows - 1 - row;
             let mut spans = Vec::with_capacity(bars * 2);
+            let band = shape.colors.get(from_bottom * shape.colors.len() / rows);
+            let style = match band.and_then(|color| segment_color(color)) {
+                Some(color) if playing => style.fg(color),
+                _ => style,
+            };
             for (i, &height) in eighths.iter().enumerate() {
                 if i > 0 {
-                    spans.push(Span::raw(" "));
+                    spans.push(Span::raw(" ".repeat(gap)));
                 }
                 let fill = height.saturating_sub(from_bottom * 8).min(8);
                 let glyph = match fill {
@@ -438,7 +447,7 @@ pub(super) fn draw_visualizer(f: &mut Frame, app: &App, area: Rect) {
                     8 => "█",
                     n => BARS[n - 1],
                 };
-                spans.push(Span::styled(glyph.repeat(2), style));
+                spans.push(Span::styled(glyph.repeat(width), style));
             }
             Line::from(spans)
         })

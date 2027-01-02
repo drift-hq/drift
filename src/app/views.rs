@@ -16,8 +16,14 @@ impl App {
         self.set_selected(sel);
     }
 
-    pub fn screen_key(&self) -> (Mode, View, bool, u8) {
-        (self.mode, self.view, self.lyrics_panel, self.layout)
+    pub fn screen_key(&self) -> (Mode, View, bool, u8, u32) {
+        (
+            self.mode,
+            self.view,
+            self.lyrics_panel,
+            self.layout,
+            self.theme_generation,
+        )
     }
 
     pub fn panel_layout(&self) -> bool {
@@ -25,7 +31,11 @@ impl App {
     }
 
     pub(super) fn set_layout(&mut self, layout: Option<u8>) {
-        let layout = layout.unwrap_or(self.layout % 3 + 1);
+        let layout = layout.unwrap_or(self.layout % self.layout_count() + 1);
+        if layout > self.layout_count() {
+            self.error("this theme has no layout");
+            return;
+        }
         self.layout = layout;
         self.info(format!("Layout {layout}"));
     }

@@ -3,6 +3,7 @@ pub mod setup;
 mod template;
 #[cfg(test)]
 mod tests;
+pub mod theme;
 
 use std::collections::HashMap;
 use std::fs;
@@ -433,6 +434,7 @@ pub enum Border {
     Rounded,
     Double,
     Thick,
+    None,
 }
 
 impl Default for Ui {
@@ -451,7 +453,7 @@ impl Default for Ui {
 }
 
 impl Ui {
-    pub const LAYOUTS: [u8; 3] = [1, 2, 3];
+    pub const LAYOUTS: [u8; 4] = [1, 2, 3, 4];
     pub const LIST_WIDTH: std::ops::RangeInclusive<u8> = 40..=85;
     pub const LYRICS_WIDTH: std::ops::RangeInclusive<u8> = 20..=60;
 
@@ -460,7 +462,7 @@ impl Ui {
         let mut problems = Vec::new();
         if !Self::LAYOUTS.contains(&self.layout) {
             problems.push(format!(
-                "layout must be 1, 2 or 3, got {}; using layout 1",
+                "layout must be 1, 2, 3 or 4, got {}; using layout 1",
                 self.layout
             ));
             self.layout = default.layout;
@@ -526,7 +528,16 @@ impl Visualizer {
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
+pub struct ThemeChoice {
+    /// Theme to start with: a file name in themes/ without `.ron`.
+    /// Empty means theme.ron.
+    pub main: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
 pub struct Config {
+    pub theme: ThemeChoice,
     pub playback: Playback,
     pub crossfade: Crossfade,
     pub artist: Artist,
@@ -544,6 +555,14 @@ pub struct Config {
 }
 
 impl Config {
+    pub fn theme_path() -> Option<PathBuf> {
+        Store::dir().ok().map(|dir| dir.join("theme.ron"))
+    }
+
+    pub fn themes_dir() -> Option<PathBuf> {
+        Store::dir().ok().map(|dir| dir.join("themes"))
+    }
+
     fn path() -> Result<PathBuf> {
         Ok(Store::dir()?.join("config.toml"))
     }

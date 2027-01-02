@@ -8,6 +8,7 @@ use std::sync::mpsc;
 mod artwork;
 mod layouts;
 mod playlists;
+mod theme;
 
 use artwork::*;
 

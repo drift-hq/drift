@@ -1,3 +1,4 @@
+use crate::data::model::RepeatMode;
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
 use std::time::Instant;
@@ -238,4 +239,32 @@ pub struct Status {
     pub text: String,
     pub level: Level,
     pub at: Instant,
+}
+
+/// The ways left to rescue a song whose stream failed, in the order tried.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Fallback {
+    /// Stream again from a URL issued to another yt-dlp client.
+    AlternateLink,
+    /// Let yt-dlp download the whole song and play it from disk.
+    Download,
+}
+
+/// Progress in rescuing the current song.
+pub(super) struct Recovery {
+    pub(super) id: String,
+    pub(super) fallback: Fallback,
+    /// The song was audible before it failed, so its play is already recorded.
+    pub(super) heard: bool,
+}
+
+/// What the song after the current one depends on.
+#[derive(Default, PartialEq)]
+pub(super) struct Upcoming {
+    pub(super) current: Option<usize>,
+    pub(super) next: Option<String>,
+    pub(super) len: usize,
+    pub(super) shuffle: bool,
+    pub(super) repeat: Option<RepeatMode>,
+    pub(super) stop_after_song: bool,
 }
